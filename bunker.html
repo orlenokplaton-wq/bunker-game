@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Бункер-Барон</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0b0918;font-family:'Segoe UI',Arial,sans-serif;color:#fff}
+  #app{width:100%;height:100%;display:flex;flex-direction:column}
+  .screen{display:none;width:100%;height:100%;flex-direction:column}
+  .screen.active{display:flex}
+
+  /* ===== МЕНЮ ===== */
+  #menu{align-items:center;justify-content:center;background:radial-gradient(circle at 50% 20%,#241a4a,#0b0918 70%);gap:14px;padding:20px;text-align:center}
+  #menu h1{font-size:34px;letter-spacing:2px;color:#ffd54a;text-shadow:0 0 20px #ff980088}
+  #menu .sub{color:#9a8fc0;font-size:13px;margin-bottom:14px}
+  .bigbtn{display:block;width:100%;max-width:340px;padding:20px;border:none;border-radius:18px;font-size:20px;font-weight:bold;color:#fff;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.4)}
+  .bigbtn:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.4)}
+  #btnMarket{background:linear-gradient(180deg,#ff9f43,#e67e22)}
+  #btnBunker{background:linear-gradient(180deg,#5cd67a,#219a52)}
+  #menuStats{margin-top:14px;color:#9a8fc0;font-size:13px}
+
+  /* ===== ОБЩЕЕ ===== */
+  .topbar{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#161230;flex-wrap:wrap}
+  .topbar .back{background:#2c2560;border:none;color:#fff;border-radius:10px;padding:8px 12px;font-size:16px;cursor:pointer}
+  .pill{background:#221c4d;border:1px solid #3d3577;border-radius:20px;padding:6px 12px;font-size:14px;font-weight:bold;white-space:nowrap}
+  .spacer{flex:1}
+  .forecast{background:#251d55;border:1px solid #7a5cff66;border-radius:12px;padding:6px 10px;font-size:13px;cursor:pointer;max-width:44vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .forecast b{color:#ff6b6b}
+  .btnGo{margin:8px auto;padding:12px 28px;border:none;border-radius:14px;font-size:18px;font-weight:bold;background:linear-gradient(180deg,#ff5252,#c62828);color:#fff;cursor:pointer;box-shadow:0 4px 0 #7f1616}
+  .btnGo:disabled{filter:grayscale(1);opacity:.5}
+  .iconbtn{background:#2c2560;border:none;color:#fff;border-radius:10px;padding:8px 10px;font-size:15px;cursor:pointer}
+
+  /* ===== РЫНОК ===== */
+  #marketTabs{display:flex;gap:6px;padding:8px 10px;overflow-x:auto;background:#120f28}
+  .mtab{flex-shrink:0;padding:9px 14px;border-radius:12px;border:1px solid #3d3577;background:#221c4d;color:#cfc6f2;font-size:14px;cursor:pointer}
+  .mtab.on{background:#7a5cff;color:#fff;font-weight:bold;border-color:#9d85ff}
+  #marketGrid{flex:1;overflow-y:auto;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-content:start}
+  .card{background:#1c1740;border:1px solid #352c6e;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:4px}
+  .card .em{font-size:30px;text-align:center}
+  .card .nm{font-size:14px;font-weight:bold;text-align:center}
+  .card .st{font-size:11px;color:#9a8fc0;text-align:center;line-height:1.35}
+  .card .buy{margin-top:4px;border:none;border-radius:10px;padding:8px;font-weight:bold;font-size:14px;background:linear-gradient(180deg,#ffd54a,#f5a623);color:#4a3200;cursor:pointer}
+  .card .buy:disabled{filter:grayscale(1);opacity:.55}
+
+  /* ===== БУНКЕР ===== */
+  #bunker{background:#0b0918}
+  #cvWrap{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+  canvas{display:block;border-radius:10px}
+  #palette{display:flex;gap:8px;padding:8px;overflow-x:auto;background:#161230;border-top:2px solid #2c2560}
+  .pchip{flex-shrink:0;width:64px;padding:6px 4px;border-radius:12px;border:2px solid #352c6e;background:#221c4d;color:#fff;font-size:11px;text-align:center;cursor:pointer;line-height:1.2}
+  .pchip .em{font-size:22px;display:block}
+  .pchip.sel{border-color:#ffd54a;background:#3a2f7a;box-shadow:0 0 10px #ffd54a66}
+  .pchip .cnt{color:#ffd54a;font-size:10px}
+  #bunkerBottom{display:flex;align-items:center;justify-content:center;gap:10px;padding:0 10px 10px;background:#161230}
+
+  /* ===== МОДАЛКИ ===== */
+  .overlay{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+  .overlay.show{display:flex}
+  .panel{background:#1c1740;border:1px solid #4a3f8f;border-radius:18px;padding:18px;max-width:360px;width:100%;max-height:80vh;overflow-y:auto}
+  .panel h2{color:#ffd54a;margin-bottom:8px;font-size:20px}
+  .panel p{color:#cfc6f2;font-size:14px;line-height:1.5;margin-bottom:8px}
+  .panel .row{display:flex;gap:8px;margin-top:10px}
+  .panel button{flex:1;padding:12px;border:none;border-radius:12px;font-weight:bold;font-size:15px;cursor:pointer}
+  .chk{list-style:none;font-size:14px;line-height:1.9}
+  .ok{color:#7bed9f}.bad{color:#ff6b6b}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="menu" class="screen active">
+    <h1>🚀 БУНКЕР-БАРОН</h1>
+    <div class="sub">Строй бункер ПОД ЗЕМЛЁЙ и переживи любой конец света</div>
+    <button class="bigbtn" id="btnMarket">🏪 &nbsp;Рынок</button>
+    <button class="bigbtn" id="btnBunker">🕳️ &nbsp;Мой бункер</button>
+    <div id="menuStats"></div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="iconbtn" id="dEasy">🍀 Легко</button>
+      <button class="iconbtn" id="dNorm">⚔️ Норма</button>
+      <button class="iconbtn" id="dHard">💀 Хардкор</button>
+    </div>
+  </div>
+
+  <div id="market" class="screen">
+    <div class="topbar">
+      <button class="back" data-go="menu">←</button>
+      <div class="pill" id="mCoins">💰 5000</div>
+      <div class="spacer"></div>
+    </div>
+    <div id="marketTabs"></div>
+    <div id="marketGrid"></div>
+  </div>
+
+  <div id="bunker" class="screen">
+    <div class="topbar">
+      <button class="back" data-go="menu">←</button>
+      <div class="pill" id="bCoins">💰 0</div>
+      <div class="pill" id="bFood">🥫 0</div>
+      <div class="pill" id="bRound">Раунд 1</div>
+      <div class="spacer"></div>
+      <div class="forecast" id="forecast">⏳ ...</div>
+      <button class="iconbtn" id="sndBtn">🔊</button><button class="iconbtn" id="musBtn">🎵</button>
+    </div>
+    <div id="cvWrap"><canvas id="cv"></canvas></div>
+    <div id="palette"></div>
+    <div id="bunkerBottom">
+      <button class="btnGo" id="btnStart">▶ Начать катастрофу</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="modal"><div class="panel" id="modalBody"></div></div>
+</div>
+
+<script>
+'use strict';
+/* ==================== ДАННЫЕ ==================== */
+const MATS = [
+ {id:'plank',   n:'Доска',            e:'🪵', p:20,  hp:8,   col:'#a9784a', w:1, r:{fire:0,acid:0,water:1,quake:1,rad:0}},
+ {id:'log',     n:'Бревно',           e:'🌲', p:35,  hp:14,  col:'#8a5a2b', w:2, r:{fire:1,acid:0,water:2,quake:2,rad:0}},
+ {id:'sand',    n:'Мешки с песком',   e:'🟡', p:45,  hp:20,  col:'#c9a94f', w:2, r:{fire:1,acid:1,water:8,quake:3,rad:2}},
+ {id:'brick',   n:'Кирпич',           e:'🧱', p:90,  hp:35,  col:'#b5543a', w:3, r:{fire:4,acid:3,water:4,quake:4,rad:2}},
+ {id:'glass',   n:'Стеклоблок',       e:'💠', p:100, hp:28,  col:'#7fd4ff', w:2, r:{fire:1,acid:6,water:5,quake:1,rad:3}},
+ {id:'stone',   n:'Камень',           e:'🪨', p:120, hp:50,  col:'#8d8d96', w:4, r:{fire:5,acid:4,water:6,quake:5,rad:3}},
+ {id:'concrete',n:'Бетонная плита',   e:'⬜', p:160, hp:65,  col:'#a8a8b0', w:4, r:{fire:5,acid:5,water:6,quake:6,rad:4}},
+ {id:'rebar',   n:'Армированный бетон',e:'🧊',p:260, hp:95,  col:'#7c8894', w:5, r:{fire:6,acid:6,water:7,quake:8,rad:5}},
+ {id:'steel',   n:'Стальной лист',    e:'🔩', p:320, hp:120, col:'#5d6b78', w:5, r:{fire:7,acid:7,water:8,quake:7,rad:6}},
+ {id:'obsidian',n:'Вулканическая скала',e:'🌑',p:420,hp:150, col:'#3a2f4f', w:6, r:{fire:9,acid:8,water:7,quake:6,rad:6}},
+ {id:'titan',   n:'Титановая броня',  e:'🛡️', p:650, hp:180, col:'#9fb4c9', w:6, r:{fire:8,acid:9,water:9,quake:9,rad:8}},
+ {id:'lead',    n:'Свинцовый блок',   e:'⚫', p:550, hp:110, col:'#4a4a5e', w:6, r:{fire:6,acid:7,water:8,quake:6,rad:10}},
+ {id:'door',    n:'Дверь',            e:'🚪', p:80,  hp:30,  col:'#7a4a22', w:2, r:{fire:2,acid:2,water:3,quake:3,rad:1}, door:true},
+ {id:'hermdoor',n:'Герметичная дверь',e:'🚪', p:220, hp:60,  col:'#2f7fd4', w:3, r:{fire:4,acid:8,water:9,quake:5,rad:6}, door:true, herm:true},
+ {id:'vent',    n:'Вентиляция+фильтр',e:'🌀', p:180, hp:25,  col:'#48b58a', w:2, r:{fire:2,acid:5,water:4,quake:3,rad:5}, vent:true},
+ {id:'rod',     n:'Молниеотвод',      e:'⚡', p:120, hp:20,  col:'#ffd54a', w:1, r:{fire:3,acid:3,water:4,quake:5,rad:2}, rod:true},
+ {id:'heater',  n:'Обогреватель',     e:'🔥', p:150, hp:20,  col:'#e06a2b', w:2, r:{fire:1,acid:2,water:1,quake:2,rad:1}, heat:true}
+];
+const FURN = [
+ {id:'chair', n:'Стул',    e:'🪑', p:30,  c:2, col:'#8a5a2b'},
+ {id:'table', n:'Стол',    e:'🍽️', p:60,  c:3, col:'#a9784a'},
+ {id:'bed',   n:'Кровать', e:'🛏️', p:120, c:5, col:'#6a4a8a'},
+ {id:'wc',    n:'Унитаз',  e:'🚽', p:90,  c:4, col:'#e8f2f5'},
+ {id:'rug',   n:'Ковёр',   e:'🟥', p:40,  c:2, col:'#b04050'},
+ {id:'lamp',  n:'Лампа',   e:'💡', p:50,  c:2, col:'#ffe28a'},
+ {id:'plant', n:'Растение',e:'🪴', p:45,  c:2, col:'#4a9a5a'},
+ {id:'paint', n:'Картина', e:'🖼️', p:60,  c:3, col:'#c9a94f'},
+ {id:'tv',    n:'Телевизор',e:'📺',p:200, c:6, col:'#333344'},
+ {id:'sofa',  n:'Диван',   e:'🛋️', p:250, c:8, col:'#a04a6a'},
+ {id:'aqua',  n:'Аквариум',e:'🐠', p:180, c:5, col:'#48b5c9'}
+];
+const FOODS = [
+ {id:'can',   n:'Консервы (1 день)', e:'🥫', p:25,  d:1},
+ {id:'tush',  n:'Ящик тушёнки (3 дня)', e:'🍖', p:60, d:3},
+ {id:'sip',   n:'Сип-пай (5 дней)',  e:'🍱', p:95,  d:5}
+];
+const UPG = [
+ {id:'repair', n:'Ремкомплект', e:'🛠️', p:150, d:'Мгновенно чинит все блоки на +35% прочности'},
+ {id:'luck',   n:'Подкова удачи', e:'🍀', p:300, d:'Навсегда: сила катастроф −15%'},
+ {id:'pump',   n:'Насос',      e:'💧', p:250, d:'Навсегда: вода прибывает вдвое медленнее'},
+ {id:'gen',    n:'Генератор',  e:'🔋', p:400, d:'Питает фильтр во время ядерного удара и даёт +10% награды'}
+];
+const DIS = [
+ {id:'meteor',n:'Метеоритный дождь', e:'☄️', dur:20, food:2, sky:'#241436', need:60},
+ {id:'acid',  n:'Кислотный дождь',   e:'🌧️', dur:20, food:2, sky:'#12301a', need:60},
+ {id:'quake', n:'Землетрясение',     e:'🌋', dur:12, food:1, sky:'#331610', need:0},
+ {id:'flood', n:'Наводнение',        e:'🌊', dur:18, food:2, sky:'#0c2236', need:0},
+ {id:'ash',   n:'Пепельная буря',    e:'🌫️', dur:18, food:2, sky:'#26222a', need:50},
+ {id:'storm', n:'Гроза',             e:'⛈️', dur:16, food:1, sky:'#141432', need:0},
+ {id:'ice',   n:'Ледяная буря',      e:'❄️', dur:16, food:2, sky:'#12283c', need:0},
+ {id:'sand',  n:'Песчаная буря',     e:'🏜️', d2:1, dur:16, food:1, sky:'#3c2c10', need:50},
+ {id:'tornado',n:'Торнадо',          e:'🌪️', dur:14, food:1, sky:'#22322a', need:0},
+ {id:'zombie',n:'Зомби-апокалипсис', e:'🧟', dur:20, food:2, sky:'#142a16', need:0},
+ {id:'alien', n:'Вторжение пришельцев',e:'🛸',dur:18, food:2, sky:'#0c2030', need:80},
+ {id:'nuke',  n:'ЯДЕРНЫЙ УДАР',      e:'☢️', dur:24, food:3, sky:'#33301c', need:150, final:true}
+];
+const CATS=14, ROWS=10, SKY_H=76, GRASS_H=12;
+
+/* ==================== СОСТОЯНИЕ ==================== */
+let S=null;
+const DEF_SAVE={coins:5000,round:1,food:0,owned:{},grid:[],heart:null,upg:{},record:0,streak:0,muted:false,music:false,diff:'norm',queue:[],loop:0,intro:false};
+function defaultGrid(){const g=[];for(let r=0;r<ROWS;r++){g.push([]);for(let c=0;c<CATS;c++)g[r].push(null);}return g;}
+function load(){try{const raw=localStorage.getItem('bunkerSave3');if(raw){const d=JSON.parse(raw);S=Object.assign(JSON.parse(JSON.stringify(DEF_SAVE)),d);
+ if(!S.grid||S.grid.length!==ROWS||S.grid[0].length!==CATS)S.grid=defaultGrid();else for(let r=0;r<ROWS;r++)if(S.grid[r].length!==CATS)S.grid[r]=Array(CATS).fill(null);return;}}catch(e){}S=JSON.parse(JSON.stringify(DEF_SAVE));S.grid=defaultGrid();S.queue=[];rollQueue();}
+function save(){try{localStorage.setItem('bunkerSave3',JSON.stringify(S));}catch(e){}}
+
+function rollQueue(){
+ const pool=DIS.filter(d=>!d.final).map(d=>d.id);
+ for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+ S.queue=pool.slice(0,9).concat(['nuke']);
+}
+function getDis(i){ // i = номер раунда (1..)
+ let idx,loop=0;
+ if(i<=10){idx=i-1;}else{idx=(i-11)%10;loop=Math.floor((i-11)/10)+1;}
+ const d=DIS.find(x=>x.id===S.queue[idx])||DIS[0];
+ return {d:d,loop:loop};
+}
+function mult(){const diff={easy:0.7,norm:1,hard:1.4}[S.diff]||1;const {loop}=getDis(S.round);
+ let m=diff*(1+0.15*Math.max(0,loop-1));
+ if(S.round%5===0)m*=1.6;
+ if(S.upg.luck)m*=0.85;
+ return m;}
+function need(){const {d}=getDis(S.round);return Math.max(1,Math.round(d.food*(S.round>10?1.5:1)));}
+
+/* ==================== ЗВУК ==================== */
+let AC=null;
+function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC;}
+function tone(f,dur,type,vol,slide){if(S.muted)return;const a=ac();if(!a)return;const o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.value=f;if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,slide),a.currentTime+dur);g.gain.value=vol||0.15;g.gain.exponentialRampToValueAtTime(0.001,a.currentTime+dur);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+dur);}
+function boom(){if(S.muted)return;const a=ac();if(!a)return;const b=a.createBuffer(1,a.sampleRate*0.4,a.sampleRate),ch=b.getChannelData(0);for(let i=0;i<ch.length;i++)ch[i]=(Math.random()*2-1)*Math.pow(1-i/ch.length,2.2);const s=a.createBufferSource(),g=a.createGain();s.buffer=b;g.gain.value=0.4;s.connect(g).connect(a.destination);s.start();}
+let hbTimer=null,musTimer=null,musStep=0;
+const MUS=[262,330,392,330,349,440,392,330,294,349,330,262];
+function heartStart(){heartStop();if(S.muted)return;hbTimer=setInterval(()=>{tone(58,0.12,'sine',0.3);setTimeout(()=>tone(48,0.14,'sine',0.25),150);},900);}
+function heartStop(){if(hbTimer){clearInterval(hbTimer);hbTimer=null;}}
+function musicStart(){musicStop();if(!S.music||S.muted)return;musTimer=setInterval(()=>{tone(MUS[musStep%MUS.length],0.28,'triangle',0.05);musStep++;},420);}
+function musicStop(){if(musTimer){clearInterval(musTimer);musTimer=null;}}
+
+/* ==================== ЭКРАНЫ ==================== */
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');if(id==='bunker')resize();if(id==='market')renderMarket();}
+document.querySelectorAll('.back').forEach(b=>b.onclick=()=>{heartStop();show('menu');renderMenu();save();});
+document.getElementById('btnMarket').onclick=()=>{ac();show('market');};
+document.getElementById('btnBunker').onclick=()=>{ac();show('bunker');};
+
+function renderMenu(){document.getElementById('menuStats').innerHTML='🏆 Рекорд: раунд '+S.record+' &nbsp;|&nbsp; 🔥 Серия: '+S.streak+' &nbsp;|&nbsp; 💰 '+S.coins;}
+
+/* ==================== РЫНОК ==================== */
+const TABS=[{id:'mat',n:'🧱 Стройматериалы'},{id:'furn',n:'🛋️ Мебель'},{id:'food',n:'🥫 Еда'},{id:'upg',n:'⚙️ Улучшения'}];
+let tab='mat';
+function renderTabs(){const el=document.getElementById('marketTabs');el.innerHTML='';TABS.forEach(t=>{const b=document.createElement('div');b.className='mtab'+(t.id===tab?' on':'');b.textContent=t.n;b.onclick=()=>{tab=t.id;renderTabs();renderMarket();tone(600,0.05,'square',0.08);};el.appendChild(b);});}
+function resistStr(r){let s='';if(r.fire>=6)s+='🔥';if(r.acid>=6)s+='🧪';if(r.water>=6)s+='🌊';if(r.quake>=7)s+='🌋';if(r.rad>=8)s+='☢️';return s||'—';}
+function renderMarket(){
+ document.getElementById('mCoins').textContent='💰 '+S.coins;
+ const g=document.getElementById('marketGrid');g.innerHTML='';
+ let items=[];
+ if(tab==='mat')items=MATS.map(m=>({it:m,kind:'mat'}));
+ if(tab==='furn')items=FURN.map(m=>({it:m,kind:'furn'}));
+ if(tab==='food')items=FOODS.map(m=>({it:m,kind:'food'}));
+ if(tab==='upg')items=UPG.map(m=>({it:m,kind:'upg'}));
+ items.forEach(({it,kind})=>{
+  const card=document.createElement('div');card.className='card';
+  let st='';
+  if(kind==='mat')st='Прочность: <b>'+it.hp+'</b> '+resistStr(it.r)+(it.door?' 🚪 вход':(it.vent?' 🌀 воздух':(it.rod?' ⚡ молния':(it.heat?' ❄️ тепло':''))));
+  if(kind==='furn')st='Уют: <b>+'+it.c+'</b> к награде';
+  if(kind==='food')st='+'+it.d+' дн. запасов';
+  if(kind==='upg')st=it.d;
+  card.innerHTML='<div class="em">'+it.e+'</div><div class="nm">'+it.n+'</div><div class="st">'+st+'</div>';
+  const b=document.createElement('button');b.className='buy';b.textContent='💰 '+it.p;
+  b.disabled=S.coins<it.p;
+  b.onclick=()=>buy(it,kind);
+  card.appendChild(b);g.appendChild(card);
+ });
+}
+function buy(it,kind){
+ if(S.coins<it.p)return;
+ if(kind==='upg'){
+  if(it.id==='repair'){S.coins-=it.p;for(let r=0;r<ROWS;r++)for(let c=0;c<CATS;c++){const b=S.grid[r][c];if(b){b.hp=Math.min(matById(b.id).hp,b.hp+Math.ceil(matById(b.id).hp*0.35));}}tone(880,0.15,'sine',0.2);}
+  else{if(S.upg[it.id])return;S.coins-=it.p;S.upg[it.id]=true;tone(880,0.2,'sine',0.2);}
+ }else{
+  S.coins-=it.p;
+  if(kind==='food'){S.food+=it.d;}
+  else S.owned[it.id]=(S.owned[it.id]||0)+1;
+  tone(700,0.08,'square',0.12);
+ }
+ save();renderMarket();renderPalette();
+}
+function matById(id){return MATS.find(m=>m.id===id)||FURN.find(m=>m.id===id);}
+
+/* ==================== БУНКЕР: ПАЛИТРА ==================== */
+let sel=null; // {kind:'heart'|'dem'|id}
+function renderPalette(){
+ const p=document.getElementById('palette');p.innerHTML='';
+ const mk=(em,label,cnt,key)=>{const d=document.createElement('div');d.className='pchip'+(sel===key?' sel':'');d.innerHTML='<span class="em">'+em+'</span>'+label+(cnt?'<span class="cnt">×'+cnt+'</span>':'');d.onclick=()=>{sel=(sel===key)?null:key;renderPalette();tone(500,0.05,'square',0.08);};p.appendChild(d);};
+ mk('❤️','Сердце',0,'heart');
+ for(const id in S.owned){const cnt=S.owned[id];if(cnt<=0)continue;const m=matById(id);if(!m)continue;mk(m.e,m.n.split(' ')[0],cnt,id);}
+ mk('🔨','Снести',0,'dem');
+ if(sel&&!matById(sel)&&sel!=='heart'&&sel!=='dem')sel=null;
+}
+document.getElementById('sndBtn').onclick=()=>{S.muted=!S.muted;document.getElementById('sndBtn').textContent=S.muted?'🔇':'🔊';if(S.muted){heartStop();musicStop();}else if(G.phase==='disaster')heartStart();save();};
+
+/* ==================== ХОЛСТ ==================== */
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+let CELL=26,G={phase:'build',t:0,shake:0,parts:[],meteors:[],beams:[],water:[],zombies:[],flash:0,radLevel:0,destroyed:0,msg:null};
+function resize(){
+ const w=document.getElementById('cvWrap').clientWidth-8;
+ CELL=Math.max(22,Math.floor((w-16)/CATS));
+ cv.width=CELL*CATS+16;cv.height=SKY_H+GRASS_H+CELL*ROWS+26;
+}
+window.addEventListener('resize',resize);
+
+function gx(c){return 8+c*CELL;}
+function gy(r){return SKY_H+GRASS_H+r*CELL;}
+function heartOpenShaft(){if(!S.heart)return false;for(let r=0;r<S.heart.r;r++)if(S.grid[r][S.heart.c])return false;return true;}
+function roofHP(){if(!S.heart)return 0;let s=0;for(let r=0;r<S.heart.r;r++){const b=S.grid[r][S.heart.c];if(b)s+=b.hp;}return s;}
+function hasBlockAbove(pred){if(!S.heart)return null;for(let r=0;r<S.heart.r;r++){const b=S.grid[r][S.heart.c];if(b&&pred(b))return b;}return null;}
+function topBlock(c){for(let r=0;r<ROWS;r++)if(S.grid[r][c])return {b:S.grid[r][c],r:r};return null;}
+function rnd(a,b){return a+Math.random()*(b-a);}
+function spawnParts(x,y,n,color,spd){for(let i=0;i<n;i++)G.parts.push({x:x,y:y,vx:rnd(-spd,spd),vy:rnd(-spd*1.4,spd*0.4),life:rnd(0.4,1),c:color,s:rnd(2,5)});}
+
+cv.addEventListener('pointerdown',e=>{
+ const rect=cv.getBoundingClientRect();
+ const x=e.clientX-rect.left,y=e.clientY-rect.top;
+ const c=Math.floor((x-8)/CELL),r=Math.floor((y-SKY_H-GRASS_H)/CELL);
+ if(c<0||c>=CATS||r<0||r>=ROWS)return;
+ tapCell(c,r);
+});
+function tapCell(c,r){
+ if(G.phase!=='build')return;
+ const cell=S.grid[r][c];
+ if(sel==='heart'){if(cell)return;S.heart={c:c,r:r};tone(760,0.1,'sine',0.2);save();renderPalette();return;}
+ if(sel==='dem'){if(!cell)return;if(cell.kind==='heart')return;S.owned[cell.id]=(S.owned[cell.id]||0)+Math.floor(matById(cell.id).p/2);S.grid[r][c]=null;renderPalette();tone(220,0.12,'square',0.15);save();return;}
+ if(!sel)return;
+ if(cell)return;
+ const m=matById(sel);if(!m){sel=null;renderPalette();return;}
+ if((S.owned[sel]||0)<=0){sel=null;renderPalette();return;}
+ if(m.door&&r!==0){showModal('<h2>🚪 Дверь — только наверху!</h2><p>Дверь ставится в верхний ряд — это вход в бункер с поверхности. Внизу она бесполезна.</p><div class="row"><button style="background:#7a5cff;color:#fff" onclick="closeModal()">Понятно</button></div>');return;}
+ S.owned[sel]--;S.grid[r][c]={id:sel,hp:m.hp,max:m.hp,kind:'block'};
+ tone(340,0.08,'triangle',0.15);save();renderPalette();
+}
+
+/* ==================== ПРОГНОЗ И ЧЕК-ЛИСТ ==================== */
+function forecastText(){
+ const a=getDis(S.round),b=getDis(S.round+1),c2=getDis(S.round+2);
+ return a.d.e+' '+a.d.n+(S.round%5===0?' ⭐БОСС':'')+' → далее: '+b.d.e+c2.d.e;
+}
+document.getElementById('forecast').onclick=()=>{if(G.phase==='disaster')return;showChecklist();};
+function checkState(){
+ if(!S.heart)return {roof:0,door:false,herm:false,vent:false,filterOk:false,lead:false,rod:false,heat:false};
+ const {d}=getDis(S.round);
+ const doorTop=[...MATS.filter(m=>m.door)].some(m=>S.grid[0].some(b=>b&&b.id===m.id));
+ const herm=S.grid[0].some(b=>b&&matById(b.id).herm);
+ const vent=S.grid.some(row=>row.some(b=>b&&matById(b.id).vent));
+ const lead=!!hasBlockAbove(b=>matById(b.id).id==='lead');
+ return {roof:roofHP(),door:doorTop,herm:herm,vent:vent,filterOk:vent&&S.upg.gen,lead:lead,rod:S.grid.some(row=>row.some(b=>b&&matById(b.id).rod)),heat:S.grid.some(row=>row.some(b=>b&&matById(b.id).heat))};
+}
+function showChecklist(){
+ const {d}=getDis(S.round),k=checkState(),needR=Math.round(d.need*mult());
+ let tips=[];
+ const add=(ok,t)=>tips.push('<li class="'+(ok?'ok':'bad')+'">'+(ok?'✅':'❌')+' '+t+'</li>');
+ add(S.food>=need(),'Еда: 🥫 '+S.food+' / нужно '+need());
+ add(k.roof>=needR,'Крыша над сердцем: '+k.roof+' / нужно '+needR+' прочности');
+ if(['acid','flood','ash','sand','nuke'].includes(d.id))add(k.door||k.roof>=needR,'Вход закрыт (дверь в верхнем ряду)');
+ if(['acid','nuke'].includes(d.id))add(k.vent,'Вентиляция с фильтром 🌀');
+ if(d.id==='nuke')add(k.filterOk||k.lead,'Свинец над сердцем ⚫ или фильтр+генератор 🔋');
+ if(d.id==='storm')add(k.rod,'Молниеотвод ⚡');
+ if(d.id==='ice')add(k.heat||k.roof>=needR,'Обогреватель 🔥 или толстая крыша');
+ if(d.id==='flood')tips.push('<li class="'+(S.upg.pump?'ok':'bad')+'">'+(S.upg.pump?'✅':'💡')+' Насос замедлит воду</li>');
+ if(['meteor','alien','quake','tornado','zombie'].includes(d.id))tips.push('<li class="bad">💀 Эти катастрофы ломают блоки напрямую — строй ОЧЕНЬ крепкие слои!</li>');
+ showModal('<h2>'+d.e+' '+d.n+'</h2><p>Сила катастрофы: <b>×'+mult().toFixed(2)+'</b>'+(S.round%5===0?' (БОСС!)':'')+'</p><ul class="chk">'+tips.join('')+'</ul><div class="row"><button style="background:#2c2560;color:#fff" onclick="closeModal()">Закрыть</button></div>');
+}
+function showModal(html){document.getElementById('modalBody').innerHTML=html;document.getElementById('modal').classList.add('show');}
+function closeModal(){document.getElementById('modal').classList.remove('show');}
+
+/* ==================== СТАРТ КАТАСТРОФЫ ==================== */
+document.getElementById('btnStart').onclick=()=>{
+ if(G.phase!=='build')return;
+ if(!S.heart){showModal('<h2>❤️ Сначала сердце!</h2><p>Поставь красное сердце в бункер (плашка ❤️ в палитре). Именно его должна защищать твоя крепость.</p><div class="row"><button style="background:#7a5cff;color:#fff" onclick="closeModal()">Ок</button></div>');return;}
+ const {d}=getDis(S.round);
+ G.phase='disaster';G.t=0;G.shake=0;G.parts=[];G.meteors=[];G.beams=[];G.water=[];G.zombies=[];G.flash=0;G.destroyed=0;G.radLevel=0;
+ G.dis={d:d,mult:mult(),timers:{},spawnedZ:0};
+ document.getElementById('btnStart').disabled=true;
+ document.getElementById('palette').style.visibility='hidden';
+ heartStart();siren();
+ showChecklist();setTimeout(closeModal,2200);
+};
+function siren(){tone(600,0.4,'sawtooth',0.12,300);setTimeout(()=>tone(600,0.4,'sawtooth',0.12,300),500);setTimeout(()=>tone(600,0.4,'sawtooth',0.12,300),1000);}
+
+function heartDie(reason){
+ if(G.phase!=='disaster')return;
+ G.phase='over';heartStop();G.msg=reason;
+ spawnParts(gx(S.heart.c)+CELL/2,gy(S.heart.r)+CELL/2,30,'#ff3b3b',6);
+ boom();tone(180,0.7,'sawtooth',0.25,60);
+ endRound(false,reason);
+}
+function endRound(win,reason){
+ heartStop();
+ const {d}=getDis(S.round);
+ S.round++;
+ if(win){
+  const {loop}=getDis(S.round);
+  let rew=Math.round((150+S.round*40)*(S.round%5===1&&S.round>1?2:1)*(S.upg.gen?1.1:1));
+  let comfort=0;S.grid.forEach(row=>row.forEach(b=>{if(b){const m=matById(b.id);if(m.c)comfort+=m.c;}}));
+  rew+=Math.min(100,comfort)*5;
+  if(G.destroyed===0)rew=Math.round(rew*1.3);
+  rew=Math.round(rew*({easy:0.8,norm:1,hard:1.5}[S.diff]||1));
+  S.coins+=rew;S.streak++;S.record=Math.max(S.record,S.round-1);
+  showModal('<h2>🎉 Выживший!</h2><p>'+reason+'</p><p>💰 Награда: <b>+'+rew+'</b> ('+(G.destroyed===0?'без царапины +30%':'')+(comfort>0?', уют +'+Math.min(100,comfort)*5:'')+')</p><p>Прогноз: <b>'+forecastText()+'</b></p><div class="row"><button style="background:#219a52;color:#fff" onclick="closeModal();nextRound()">Дальше</button></div>');
+ }else{
+  S.streak=0;
+  showModal('<h2>💀 Бункер пал</h2><p>'+reason+'</p><div class="row"><button style="background:#e67e22;color:#fff" onclick="closeModal();retry()">Ещё попытка (−25% 💰)</button><button style="background:#c62828;color:#fff" onclick="closeModal();fullReset()">Заново</button></div>');
+ }
+ save();
+}
+function nextRound(){G.phase='build';G.msg=null;document.getElementById('btnStart').disabled=false;document.getElementById('palette').style.visibility='visible';renderHUD();renderPalette();save();}
+function retry(){S.coins=Math.max(0,Math.floor(S.coins*0.75));nextRound();}
+function fullReset(){const keep={muted:S.muted,music:S.music,diff:S.diff,record:S.record,intro:true};S=JSON.parse(JSON.stringify(DEF_SAVE));Object.assign(S,keep);S.grid=defaultGrid();S.queue=[];rollQueue();nextRound();}
+
+/* ==================== ЛОГИКА КАТАСТРОФlit ==================== */
+function damageBlock(r,c,dmg,srcCol){
+ const b=S.grid[r][c];if(!b)return;
+ b.hp-=dmg;
+ if(b.hp<=0){
+  const m=matById(b.id);
+  spawnParts(gx(c)+CELL/2,gy(r)+CELL/2,8,m.col,4);
+  S.grid[r][c]=null;G.destroyed++;
+  if(S.heart&&r===S.heart.r-1&&c===S.heart.c&&G.dis&&G.dis.d.id==='quake'&&Math.random()<0.5)heartDie('Обломок обрушился на сердце при землетрясении!');
+ }
+}
+function update(dt){
+ G.parts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=12;p.life-=dt;});
+ G.parts=G.parts.filter(p=>p.life>0);
+ if(G.phase!=='disaster')return;
+ G.t+=dt;G.shake*=0.9;
+ const D=G.dis,mult2=D.mult;
+ // вода: движение фронта
+  // конец
+ if(G.t>=D.d.dur){finish();return;}
+
+ const id=D.d.id;
+ if(id==='meteor'||id==='alien'){
+  const per=id==='alien'?2.6:1.7;
+  D.timers.spawn=(D.timers.spawn||0)+dt;
+  if(D.timers.spawn>=per){D.timers.spawn=0;
+   let col=Math.floor(Math.random()*CATS);
+   if(S.heart&&Math.random()<0.55)col=Math.max(0,Math.min(CATS-1,S.heart.c+Math.floor(rnd(-2,3))));
+   const base=id==='alien'?75:42;
+   G.meteors.push({col:col,power:Math.round((base+7*S.round)*mult2),y:-30,x:gx(col)+CELL/2+rnd(-6,6),alien:id==='alien'});
+  }
+  G.meteors.forEach(m=>{m.y+=dt*340;});
+  const landed=G.meteors.filter(m=>m.y>=SKY_H);
+  if(landed.length){
+   G.meteors=G.meteors.filter(m=>m.y<SKY_H);
+   landed.forEach(m=>{boom();G.shake=1;impactColumn(m.col,m.power,m.alien);});
+  }
+ }
+ if(id==='acid'){
+  D.timers.tick=(D.timers.tick||0)+dt;
+  if(D.timers.tick>=2){D.timers.tick=0;tone(220,0.3,'sawtooth',0.06);
+   for(let i=0;i<3;i++){const col=Math.floor(Math.random()*CATS);const tb=topBlock(col);if(tb){const res=matById(tb.b.id).r.acid;damageBlock(tb.r,col,9*(1-res*0.09)*mult2);}}
+   if(heartOpenShaft())heartDie('Кислотный дождь протёк в открытую шахту и разъел сердце!');
+  }
+ }
+ if(id==='quake'){
+  D.timers.q=(D.timers.q||0)+dt;
+  if(D.timers.q>=1.2){D.timers.q=0;G.shake=1.4;boom();tone(90,0.35,'sawtooth',0.2,50);
+   for(let r=0;r<ROWS;r++)for(let c=0;c<CATS;c++){const b=S.grid[r][c];if(b&&Math.random()<0.6){const res=matById(b.id).r.quake;damageBlock(r,c,rnd(6,14)*(1-res*0.08)*mult2);}}
+  }
+ }
+ if(id==='flood'){
+  D.timers.w=(D.timers.w||0)+dt;
+  const step=(S.upg.pump?3.2:1.6);
+  if(D.timers.w>=step){D.timers.w=0;tone(140,0.25,'sine',0.12);
+   let any=false;
+   for(let c=0;c<CATS;c++){
+    const tb=topBlock(c);
+    const depth=tb?tb.r:ROWS;
+    const filled=G.water.filter(w=>w.c===c).length;
+    if(filled<depth){G.water.push({c:c,r:filled});any=true;}
+   }
+   if(S.heart){const wcol=G.water.find(w=>w.c===S.heart.c&&w.r===S.heart.r);if(wcol)heartDie('Вода затопила бункер — сердце утонуло!');}
+  }
+  if(S.heart){const hit=G.water.find(w=>w.c===S.heart.c&&w.r===S.heart.r);if(hit)heartDie('Вода затопила бункер — сердце утонуло!');}
+ }
+ if(id==='ash'||id==='sand'){
+  D.timers.e=(D.timers.e||0)+dt;
+  if(D.timers.e>=1.5){D.timers.e=0;G.shake=0.4;
+   for(let c=0;c<CATS;c++){const tb=topBlock(c);if(tb&&Math.random()<0.5)damageBlock(tb.r,c,4*mult2);}
+   if(heartOpenShaft()&&G.t>D.d.dur*0.6)heartDie((id==='ash'?'Пепел':'Песок')+' засыпал открытый бункер — нечем дышать!');
+  }
+ }
+ if(id==='storm'){
+  D.timers.l=(D.timers.l||0)+dt;
+  if(D.timers.l>=2.2){D.timers.l=0;G.flash=0.5;boom();tone(1200,0.3,'square',0.15,200);
+   if(!checkState().rod){const col=Math.floor(Math.random()*CATS);const tb=topBlock(col);
+    if(tb)damageBlock(tb.r,col,34*mult2);
+    if(S.heart&&col===S.heart.c&&heartOpenShaft())heartDie('Молния ударила точно в сердце!');}
+  }
+ }
+ if(id==='ice'){
+  D.timers.i=(D.timers.i||0)+dt;
+  if(D.timers.i>=2){D.timers.i=0;
+   for(let c=0;c<CATS;c++){const tb=topBlock(c);if(tb&&Math.random()<0.6)damageBlock(tb.r,c,6*mult2);}
+   if(heartOpenShaft()&&!checkState().heat&&G.t>3)heartDie('Ледяная буря заморозила всё — сердце остановилось!');
+  }
+ }
+ if(id==='tornado'){
+  D.timers.t2=(D.timers.t2||0)+dt;G.shake=0.5;
+  if(D.timers.t2>=1.4){D.timers.t2=0;tone(300,0.4,'sawtooth',0.08,150);
+   const tx=rnd(0,cv.width);
+   for(let c=0;c<CATS;c++){const tb=topBlock(c);if(tb&&matById(tb.b.id).w<=2&&Math.abs(gx(c)-tx)<CELL*2.5){spawnParts(gx(c)+CELL/2,gy(tb.r),6,'#8a5a2b',8);S.grid[tb.r][c]=null;G.destroyed++;}}
+   if(heartOpenShaft()&&G.t>D.d.dur*0.5)heartDie('Торнадо вырвало сердце наружу!');
+  }
+ }
+ if(id==='zombie'){
+  D.timers.z=(D.timers.z||0)+dt;
+  const horde=2+Math.floor(S.round/3);
+  if(D.timers.z>=4&&G.zombies.length<horde){D.timers.z=0;tone(160,0.4,'sawtooth',0.1,90);
+   G.zombies.push({x:rnd(-40,-10),state:'walk',row:0,t:0});}
+  G.zombies.forEach(z=>{
+   z.t+=dt;
+   if(z.state==='walk'){z.x+=dt*26;if(S.heart&&z.x>gx(S.heart.c)-4)z.state='dig';}
+   else if(S.heart){
+    if(z.t>=1){z.t=0;
+     const b=S.grid[z.row]&&S.grid[z.row][S.heart.c];
+     if(z.row===S.heart.r){heartDie('Зомби прогрызлись до сердца!');return;}
+     if(!b){z.row++;if(z.row>=ROWS){z.state='walk';}else spawnParts(gx(S.heart.c)+CELL/2,gy(z.row),4,'#6a4a2a',3);}
+     else{const m=matById(b.id);const res=m.door?0.45:1;damageBlock(z.row,S.heart.c,14*mult2*res);spawnParts(gx(S.heart.c)+CELL/2,gy(z.row),3,m.col,3);}
+    }
+   }
+  });
+ }
+ if(id==='nuke'){
+  if(!D.flashDone&&G.t>=2){D.flashDone=true;G.flash=1.4;boom();tone(60,1.2,'sawtooth',0.3,30);G.shake=2;
+   for(let c=0;c<CATS;c++){for(let r=0;r<2;r++){const b=S.grid[r]&&S.grid[r][c];if(b){const res=matById(b.id).r.fire;damageBlock(r,c,120*(1-res*0.08));}}}
+   spawnParts(cv.width/2,SKY_H,60,'#ff8c00',14);
+  }
+  if(D.flashDone&&G.t>=7){D.timers.rad=(D.timers.rad||0)+dt;G.radLevel=Math.min(1,G.radLevel+dt*0.2);
+   if(G.radLevel>=0.8&&!D.radCheck){D.radCheck=true;
+    const k=checkState();
+    if(!(k.lead||(k.filterOk&&hasBlockAbove(()=>true))))heartDie('Радиация просочилась внутрь! Нужен свинец над сердцем или фильтр с генератором.');
+   }
+  }
+ }
+}
+function impactColumn(col,power,alien){
+ for(let r=0;r<ROWS;r++){
+  if(S.heart&&col===S.heart.c&&r===S.heart.r){if(power>0)heartDie(alien?'Луч пришельцев испарил сердце!':'Метеорит пробил все слои и убил сердце!');return;}
+  const b=S.grid[r]&&S.grid[r][col];
+  if(b){const dmg=Math.min(power,b.hp);b.hp-=dmg;power-=Math.ceil(dmg);
+   spawnParts(gx(col)+CELL/2,gy(r)+CELL/2,6,matById(b.id).col,5);
+   if(b.hp<=0){S.grid[r][col]=null;G.destroyed++;}
+   if(power<=0)return;
+  }
+ }
+ // брызги соседям
+ [col-1,col+1].forEach(cc=>{if(cc<0||cc>=CATS)return;const tb=topBlock(cc);if(tb)damageBlock(tb.r,cc,power*0.3);});
+}
+function finish(){
+ const alive=G.phase==='disaster';
+ const {d}=getDis(S.round);
+ if(alive){
+  const needF=need();
+  if(S.food>=needF){S.food-=needF;endRound(true,'Бункер выдержал '+d.n+'! Человечек выл наружу и отряхивается.');}
+  else{endRound(false,'Ты выжил, но еда закончилась ('+needF+' дн. нужно было). Голод догнал позже...');}
+ }else{
+  S.round++;endRound(false,G.msg&&G.msg.t!==undefined?'':'');
+ }
+}
+
+/* ==================== ОТРИСОВКА ==================== */
+const stones=[];for(let i=0;i<40;i++)stones.push({x:Math.random(),y:Math.random(),s:rnd(3,9),a:rnd(0.05,0.15)});
+function draw(){
+ const W=cv.width,H=cv.height;
+ ctx.save();
+ if(G.shake>0.05){ctx.translate(rnd(-1,1)*G.shake*4,rnd(-1,1)*G.shake*3);}
+ // небо
+ const {d}=getDis(S.round);
+ ctx.fillStyle=(G.phase==='disaster')?G.dis.d.sky:d.sky;
+ ctx.fillRect(0,0,W,SKY_H);
+ // солнце/луна
+ ctx.fillStyle='#ffe9a8';ctx.beginPath();ctx.arc(W-40,26,14,0,7);ctx.fill();
+ // облака
+ ctx.fillStyle='#ffffff22';[[30,20],[110,34],[190,16],[250,30]].forEach(p=>{ctx.beginPath();ctx.ellipse(p[0],p[1],26,9,0,0,7);ctx.fill();});
+ // превью катастрофы в небе (в фазе стройки)
+ ctx.globalAlpha=0.5;ctx.font='34px serif';ctx.textAlign='center';
+ ctx.fillText(d.e,W/2,SKY_H*0.72);ctx.globalAlpha=1;
+ if(G.phase==='build'){ctx.fillStyle='#ffffffcc';ctx.font='bold 11px sans-serif';ctx.fillText(d.n,W/2,14);}
+ // трава/поверхность
+ const gr=ctx.createLinearGradient(0,SKY_H,0,SKY_H+GRASS_H);gr.addColorStop(0,'#3f7d3a');gr.addColorStop(1,'#2a5a28');
+ ctx.fillStyle=gr;ctx.fillRect(0,SKY_H,W,GRASS_H);
+ // земля подземная
+ const so=ctx.createLinearGradient(0,SKY_H+GRASS_H,0,H);so.addColorStop(0,'#4a2f1a');so.addColorStop(1,'#2a1a0e');
+ ctx.fillStyle=so;ctx.fillRect(0,SKY_H+GRASS_H,W,H);
+ // камушки в грунте
+ stones.forEach(s=>{ctx.fillStyle='rgba(0,0,0,'+s.a+')';ctx.beginPath();ctx.arc(gx(s.x*CATS)+4,SKY_H+GRASS_H+s.y*(CELL*ROWS),s.s,0,7);ctx.fill();});
+ // сетка (только в фазе стройки)
+ if(G.phase==='build'){
+  ctx.strokeStyle='rgba(255,255,255,0.06)';ctx.lineWidth=1;
+  for(let c=0;c<=CATS;c++){ctx.beginPath();ctx.moveTo(gx(c),SKY_H+GRASS_H);ctx.lineTo(gx(c),H-16);ctx.stroke();}
+  for(let r=0;r<=ROWS;r++){ctx.beginPath();ctx.moveTo(8,gy(r));ctx.lineTo(W-8,gy(r));ctx.stroke();}
+ }
+ // блоки
+ for(let r=0;r<ROWS;r++)for(let c=0;c<CATS;c++){const b=S.grid[r]&&S.grid[r][c];if(b)drawBlock(c,r,b);}
+ // сердце
+ if(S.heart)drawHeart();
+ // вода
+ if(G.water.length){ctx.fillStyle='rgba(40,120,220,0.55)';G.water.forEach(w=>{ctx.fillRect(gx(w.c),gy(w.r),CELL,CELL);});}
+ // метеориты/лучи
+ G.meteors.forEach(m=>{
+  if(m.alien){ctx.strokeStyle='#7fff6a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(m.x,0);ctx.lineTo(m.x,m.y);ctx.stroke();ctx.fillStyle='#aaffa0';ctx.beginPath();ctx.arc(m.x,m.y,6,0,7);ctx.fill();}
+  else{ctx.fillStyle='#ff7a2a';ctx.beginPath();ctx.arc(m.x,m.y,7,0,7);ctx.fill();ctx.fillStyle='#ffd54a';ctx.beginPath();ctx.arc(m.x,m.y-4,4,0,7);ctx.fill();}
+ });
+ // зомби
+ ctx.font=Math.floor(CELL*0.8)+'px serif';ctx.textAlign='center';
+ G.zombies.forEach(z=>{ctx.fillText('🧟',z.x+8,SKY_H+GRASS_H+CELL*0.75);});
+ // частицы
+ G.parts.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,p.s,p.s);});ctx.globalAlpha=1;
+ // человечек
+ if(S.heart)drawHuman();
+ // вспышка и радиация
+ if(G.flash>0){ctx.fillStyle='rgba(255,255,255,'+Math.min(1,G.flash)+')';ctx.fillRect(0,0,W,H);G.flash-=0.03;}
+ if(G.radLevel>0){ctx.fillStyle='rgba(120,220,60,'+(G.radLevel*0.14)+')';ctx.fillRect(0,0,W,H);}
+ ctx.restore();
+ if(G.phase==='disaster'){ctx.fillStyle='#fff';ctx.font='bold 13px sans-serif';ctx.textAlign='left';ctx.fillText('⏱ '+Math.max(0,Math.ceil(G.dis.d.dur-G.t))+' с',10,16);}
+}
+function drawBlock(c,r,b){
+ const m=matById(b.id);if(!m)return;
+ const x=gx(c),y=gy(r);
+ ctx.fillStyle=m.col;ctx.fillRect(x+1,y+1,CELL-2,CELL-2);
+ // фаска
+ ctx.fillStyle='rgba(255,255,255,0.28)';ctx.fillRect(x+1,y+1,CELL-2,3);ctx.fillRect(x+1,y+1,3,CELL-2);
+ ctx.fillStyle='rgba(0,0,0,0.3)';ctx.fillRect(x+1,y+CELL-4,CELL-2,3);ctx.fillRect(x+CELL-4,y+1,3,CELL-2);
+ // эмодзи
+ if(CELL>=24){ctx.font=Math.floor(CELL*0.55)+'px serif';ctx.textAlign='center';ctx.fillText(m.e,x+CELL/2,y+CELL*0.72);}
+ // трещины при повреждении
+ if(b.hp<b.max*0.99){
+  ctx.strokeStyle='rgba(0,0,0,0.55)';ctx.lineWidth=1;ctx.beginPath();
+  ctx.moveTo(x+CELL*0.3,y+CELL*0.2);ctx.lineTo(x+CELL*0.5,y+CELL*0.5);ctx.lineTo(x+CELL*0.4,y+CELL*0.8);
+  if(b.hp<b.max*0.5){ctx.moveTo(x+CELL*0.7,y+CELL*0.15);ctx.lineTo(x+CELL*0.6,y+CELL*0.55);}
+  ctx.stroke();
+  // полоска прочности
+  ctx.fillStyle='#000a';ctx.fillRect(x+2,y+CELL-5,CELL-4,3);
+  ctx.fillStyle=b.hp/b.max>0.5?'#7bed9f':(b.hp/b.max>0.25?'#ffd54a':'#ff6b6b');
+  ctx.fillRect(x+2,y+CELL-5,(CELL-4)*Math.max(0,b.hp/b.max),3);
+ }
+ // дверь торчит над землёй
+ if(m.door&&r===0){
+  ctx.fillStyle=m.col;ctx.fillRect(x+3,SKY_H-10,CELL-6,10);
+  ctx.fillStyle='rgba(0,0,0,0.35)';ctx.fillRect(x+3,SKY_H-10,CELL-6,2);
+ }
+}
+function drawHeart(){
+ const c=S.heart.c,r=S.heart.r,x=gx(c)+CELL/2,y=gy(r)+CELL/2;
+ const beat=(G.phase==='disaster')?1+0.18*Math.sin(G.t*8):1+0.1*Math.sin(performance.now()/400);
+ ctx.save();ctx.translate(x,y);ctx.scale(beat,beat);
+ ctx.font=Math.floor(CELL*0.85)+'px serif';ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.fillText('❤️',0,1);ctx.restore();
+}
+function drawHuman(){
+ if(!S.heart)return;
+ // ищем свободную клетку рядом
+ let hx=null,hy=null;
+ const cands=[[S.heart.c-1,S.heart.r],[S.heart.c+1,S.heart.r],[S.heart.c,S.heart.r+1]];
+ for(const [cc,rr] of cands){if(cc>=0&&cc<CATS&&rr<ROWS&&!S.grid[rr][cc]&&!(S.heart.c===cc&&S.heart.r===rr)){hx=cc;hy=rr;break;}}
+ if(hx===null){hx=S.heart.c;hy=S.heart.r;}
+ const x=gx(hx)+CELL/2;let y=gy(hy)+CELL-4;
+ const breathe=Math.sin(performance.now()/500)*1.2;
+ const crouch=(G.phase==='disaster')?4:0;
+ ctx.strokeStyle='#e8b98a';ctx.fillStyle='#4a6ac9';
+ ctx.beginPath();ctx.arc(x,y-14+breathe-crouch,4.5,0,7);ctx.fill(); // голова
+ ctx.lineWidth=3;ctx.strokeStyle='#4a6ac9';
+ ctx.beginPath();ctx.moveTo(x,y-9+breathe-crouch);ctx.lineTo(x,y-2+breathe-crouch);ctx.stroke(); // тело
+ ctx.beginPath();ctx.moveTo(x,y-7+breathe-crouch);ctx.lineTo(x-4,y-3+breathe-crouch);ctx.moveTo(x,y-7+breathe-crouch);ctx.lineTo(x+4,y-3+breathe-crouch);ctx.stroke(); // руки
+ ctx.beginPath();ctx.moveTo(x,y-2+breathe-crouch);ctx.lineTo(x-3,y+crouch);ctx.moveTo(x,y-2+breathe-crouch);ctx.lineTo(x+3,y+crouch);ctx.stroke(); // ноги
+}
+
+/* ==================== ЦИКЛ ==================== */
+let last=0;
+function loop(ts){
+ const dt=Math.min(0.05,(ts-last)/1000||0);last=ts;
+ update(dt);draw();
+ requestAnimationFrame(loop);
+}
+function renderHUD(){
+ document.getElementById('bCoins').textContent='💰 '+S.coins;
+ document.getElementById('bFood').textContent='🥫 '+S.food;
+ document.getElementById('bRound').textContent='Раунд '+S.round;
+ document.getElementById('forecast').innerHTML='<b>'+forecastText()+'</b>';
+}
+
+/* ==================== СТАРТ ==================== */
+load();
+if(!S.queue.length)rollQueue();
+if(!S.grid.length)S.grid=defaultGrid();
+document.getElementById('sndBtn').textContent=S.muted?'🔇':'🔊';
+document.getElementById('musBtn').textContent=S.music?'🎵':'🎵̶';
+function diffUI(){document.getElementById('dEasy').style.opacity=S.diff==='easy'?1:.5;document.getElementById('dNorm').style.opacity=S.diff==='norm'?1:.5;document.getElementById('dHard').style.opacity=S.diff==='hard'?1:.5;}
+document.getElementById('dEasy').onclick=()=>{S.diff='easy';diffUI();save();};
+document.getElementById('dNorm').onclick=()=>{S.diff='norm';diffUI();save();};
+document.getElementById('dHard').onclick=()=>{S.diff='hard';diffUI();save();};
+diffUI();
+document.getElementById('musBtn').onclick=()=>{S.music=!S.music;document.getElementById('musBtn').textContent=S.music?'🎵':'🎵̶';if(S.music)musicStart();else musicStop();save();};
+window.addEventListener('beforeunload',save);
+renderTabs();renderMarket();renderMenu();renderHUD();renderPalette();resize();
+requestAnimationFrame(loop);
+if(!S.intro){
+ setTimeout(()=>{showModal('<h2>🕳️ Как играть</h2><p>Бункер теперь строится <b>ПОД ЗЕМЛЁЙ</b>: верхняя полоска — трава и небо, всё поле ниже — грунт. Закапывай блоки, ставь <b>❤️ сердце</b> вглубь, а <b>🚪 дверь</b> — в верхний ряд, это вход с поверхности.</p><p>На рынке закупай стройматериалы, мебель (даёт уют и бонус к награде), еду и улучшения. Затем жми «Начать катастрофу» и надейся на свою инженерию!</p><div class="row"><button style="background:#219a52;color:#fff" onclick="closeModal()">В путь!</button></div>');S.intro=true;save();},600);
+}
+</script>
+</body>
+</html>
